@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Игра линии</string>
+    <string name="time_format">TIME: %02d:%02d</string>
+    <string name="score_format">SCORE: %d</string>
+    <string name="action_settings" translatable="false">Настройки</string>
+    <string name="fragment_game_field_label" translatable="false">Игра линии</string>
+    <string name="fragment_params_label" translatable="false">Параметры</string>
+    <string name="next" translatable="false">Next</string>
+    <string name="hello_first_fragment" translatable="false">Hello first fragment</string>
+    <string name="hello_second_fragment" translatable="false">Hello second fragment. Arg: %1$s</string>
+    <string name="hello_blank_fragment" translatable="false">Hello blank fragment</string>
+    <string name="game_field_description">Игровое поле</string>
+    <string name="time_text" translatable="false">TIME: 00:00</string>
+    <string name="score_text" translatable="false">SCORE: 0</string>
+    <string name="rules_button" translatable="false">Правила</string>
+    <string name="end_game_button" translatable="false">Новая игра</string>
+    <string name="rules_title">Правила игры</string>
+    <string name="rules_message" translatable="false">1. Цель игры - набрать как можно больше очков\n2. Перемещайте шарики, чтобы собрать линии\n3. Линия из 5 и более одинаковых шариков исчезает\n4. За каждый шарик в линии вы получаете 2 очка\n5. Игра заканчивается, когда поле заполняется</string>
+    <string name="ok_button" translatable="false">OK</string>
+    <string name="game_over_title">Игра окончена</string>
+    <string name="new_game_button" translatable="false">Новая игра</string>
+    <string name="restart_title">Завершение игры</string>
+    <string name="restart_message" translatable="false">Вы точно хотите начать заново? Текущий прогресс будет потерян.</string>
+    <string name="yes_button" translatable="false">Да</string>
+    <string name="no_button" translatable="false">Нет</string>
+</resources>
