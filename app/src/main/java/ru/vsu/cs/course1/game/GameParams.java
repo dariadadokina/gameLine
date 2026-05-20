@@ -9,6 +9,8 @@ public class GameParams implements Serializable {
     private int rowCount = 9;
     private int colCount = 9;
     private int colorCount = 7;
+    private int newBallsCount = 3;
+    private int lineLength = 5;
     private boolean defaultCellSize = true;
     private int cellSize = 30;  // dp
     private float lineWidth = 1; // dp
@@ -17,11 +19,12 @@ public class GameParams implements Serializable {
 
     public GameParams() {
     }
-
-    public GameParams(int rowCount, int colCount, int colorCount) {
+    public GameParams(int rowCount, int colCount, int colorCount, int newBallsCount, int lineLength) {
         this.rowCount = rowCount;
         this.colCount = colCount;
         this.colorCount = colorCount;
+        this.newBallsCount = newBallsCount;
+        this.lineLength = lineLength;
     }
 
     /**
@@ -64,6 +67,14 @@ public class GameParams implements Serializable {
      */
     public void setColorCount(int colorCount) {
         this.colorCount = colorCount;
+    }
+
+    public int getNewBallsCount() {
+        return newBallsCount;
+    }
+
+    public int getLineLength() {
+        return lineLength;
     }
 
     /**

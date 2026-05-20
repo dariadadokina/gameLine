@@ -19,8 +19,10 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.navigation.fragment.NavHostFragment;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -63,6 +65,36 @@ public class GameFieldFragment extends Fragment {
     private float animationProgress = 0f;
     private boolean isAnimating = false;
     private int currentSegment = 0;
+    private List<DisappearingBall> disappearingBalls = new ArrayList<>();
+    private boolean isDisappearAnimating = false;
+
+    private static class DisappearingBall {
+        int row;
+        int col;
+        int color;
+        float progress;
+        float scale = 1.0f;
+        float alpha = 1.0f;
+
+        DisappearingBall(int row, int col, int color) {
+            this.row = row;
+            this.col = col;
+            this.color = color;
+            this.progress = 0f;
+        }
+
+        void update() {
+            progress += 1.0f / (0.5f * 60);
+            if (progress > 1.0f) progress = 1.0f;
+
+            scale = 1.0f - progress * 0.7f;
+            alpha = 1.0f - progress;
+        }
+
+        boolean isFinished() {
+            return progress >= 1.0f;
+        }
+    }
 
     public static class GameFieldView extends View {
         private final AndroidUtils utils;
@@ -126,12 +158,38 @@ public class GameFieldFragment extends Fragment {
                                 c == parentView.currentPath.get(0).col) {
                             continue;
                         }
-                        canvas.save();
-                        canvas.translate(c * cellSize, r * cellSize);
-                        parentView.drawCell(r, c, cellSize, cellSize, canvas);
-                        canvas.restore();
+
+                        boolean isDisappearing = false;
+                        for (DisappearingBall ball : parentView.disappearingBalls) {
+                            if (ball.row == r && ball.col == c) {
+                                isDisappearing = true;
+                                break;
+                            }
+                        }
+
+                        if (!isDisappearing) {
+                            canvas.save();
+                            canvas.translate(c * cellSize, r * cellSize);
+                            parentView.drawCell(r, c, cellSize, cellSize, canvas);
+                            canvas.restore();
+                        }
                     }
                 }
+
+                for (DisappearingBall ball : parentView.disappearingBalls) {
+                    canvas.save();
+                    canvas.translate(ball.col * cellSize, ball.row * cellSize);
+
+                    float centerX = cellSize / 2f;
+                    float centerY = cellSize / 2f;
+                    canvas.translate(centerX, centerY);
+                    canvas.scale(ball.scale, ball.scale);
+                    canvas.translate(-centerX, -centerY);
+
+                    parentView.drawBall(cellSize, ball.color - 1, canvas);
+                    canvas.restore();
+                }
+
                 if (parentView.isAnimating) {
                     parentView.drawMovingBall(canvas, cellSize);
                 }
@@ -175,26 +233,47 @@ public class GameFieldFragment extends Fragment {
         scoreTextView = binding.scoreTextView;
         timeTextView = binding.timeTextView;
 
+        if (getArguments() != null) {
+            int rows = getArguments().getInt("rows", 9);
+            int cols = getArguments().getInt("cols", 9);
+            int colors = getArguments().getInt("colors", 7);
+            int newBalls = getArguments().getInt("newBalls", 3);
+            int lineLength = getArguments().getInt("lineLength", 5);
+
+            params = new GameParams(rows, cols, colors, newBalls, lineLength);
+            game.newGame(params);
+            selectedCell = null;
+            elapsedTime = 0;
+            startTime = System.currentTimeMillis();
+        }
+
         binding.rulesButton.setOnClickListener(v -> showRulesDialog());
+
         binding.buttonFirst.setOnClickListener(v -> showRestartConfirmationDialog());
 
         updateScore();
         startTimer();
+        updateView();
     }
 
     protected void onClick(int row, int col) {
-        if (isAnimating) return;
-
+        if (isAnimating || isDisappearAnimating) return;
         if (selectedCell == null) {
-            selectedCell = new CellCoord(row, col);
-            game.leftMouseClick(row, col);
+            if (game.getCell(row, col) != 0) {
+                selectedCell = new CellCoord(row, col);
+                game.leftMouseClick(row, col);
+            }
         } else {
             List<CellCoord> path = game.findPath(row, col);
             if (path != null) {
                 startMoveAnimation(path);
             } else {
                 game.leftMouseClick(row, col);
-                selectedCell = new CellCoord(row, col);
+                if (game.getCell(row, col) != 0) {
+                    selectedCell = new CellCoord(row, col);
+                } else {
+                    selectedCell = null;
+                }
             }
         }
         updateView();
@@ -211,10 +290,10 @@ public class GameFieldFragment extends Fragment {
         currentSegment = 0;
         animationProgress = 0f;
 
-        animationHandler.post(() -> animateStep(path));
+        animateNextSegment();
     }
 
-    private void animateStep(List<CellCoord> path) {
+    private void animateNextSegment() {
         if (!isAnimating) return;
 
         animationProgress += 0.3f;
@@ -223,27 +302,97 @@ public class GameFieldFragment extends Fragment {
             animationProgress = 0f;
             currentSegment++;
 
-            if (currentSegment >= path.size() - 1) {
+            if (currentSegment >= currentPath.size() - 1) {
                 completeMove();
                 return;
             }
         }
 
         gameFieldView.invalidate();
-        animationHandler.postDelayed(() -> animateStep(path), 16);
+        animationHandler.postDelayed(this::animateNextSegment, 16);
     }
     private void completeMove() {
         isAnimating = false;
         if (currentPath != null && currentPath.size() > 1) {
             CellCoord lastCell = currentPath.get(currentPath.size() - 1);
-            game.leftMouseClick(lastCell.row, lastCell.col);
+
+            int ballColor = game.getCell(currentPath.get(0).row, currentPath.get(0).col);
+            game.field[lastCell.row][lastCell.col] = ballColor;
+            game.field[currentPath.get(0).row][currentPath.get(0).col] = 0;
+
+            checkForLines();
         }
         selectedCell = null;
         currentPath = null;
+    }
+
+    private void checkForLines() {
+        int[][] oldField = new int[game.getRowCount()][game.getColCount()];
+        for (int r = 0; r < game.getRowCount(); r++) {
+            System.arraycopy(game.field[r], 0, oldField[r], 0, game.getColCount());
+        }
+
+        game.removeLines();
+
+        disappearingBalls.clear();
+        for (int r = 0; r < game.getRowCount(); r++) {
+            for (int c = 0; c < game.getColCount(); c++) {
+                if (oldField[r][c] > 0 && game.field[r][c] == 0) {
+                    disappearingBalls.add(new DisappearingBall(r, c, oldField[r][c]));
+                }
+            }
+        }
+
+        if (!disappearingBalls.isEmpty()) {
+            startDisappearAnimation();
+        } else {
+            continueGame();
+        }
+    }
+
+    private void startDisappearAnimation() {
+        isDisappearAnimating = true;
+
+        animationHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                boolean allFinished = true;
+
+                for (DisappearingBall ball : disappearingBalls) {
+                    if (!ball.isFinished()) {
+                        ball.update();
+                        allFinished = false;
+                    }
+                }
+
+                gameFieldView.invalidate();
+
+                if (!allFinished) {
+                    animationHandler.postDelayed(this, 16);
+                } else {
+                    disappearingBalls.clear();
+                    isDisappearAnimating = false;
+                    continueGame();
+                }
+            }
+        });
+    }
+
+    private void continueGame() {
+        if (!isAdded()) return;
+
+        game.putNextBalls();
+        game.genNextBalls();
 
         updateView();
         updateScore();
+
+        if (game.isFinished()) {
+            timeHandler.removeCallbacks(timeRunnable);
+            showGameOverDialog();
+        }
     }
+
     private int getCellSize() {
         int cellSize = utils.dpToPxInt(params.getCellSize());
         if (params.isDefaultCellSize()) {
@@ -366,7 +515,13 @@ public class GameFieldFragment extends Fragment {
                 .setMessage(String.format(Locale.getDefault(),
                         "Время: %02d:%02d\nОчки: %d",
                         minutes, seconds, game.getScore()))
-                .setPositiveButton(R.string.new_game_button, (dialog, which) -> resetGame())
+                .setPositiveButton(R.string.new_game_button, (dialog, which) -> {
+                    resetGame();
+                })
+                .setNegativeButton("В главное меню", (dialog, which) -> {
+                    NavHostFragment.findNavController(GameFieldFragment.this)
+                            .navigate(R.id.action_GameFieldFragment_to_ParamsFragment);
+                })
                 .setCancelable(false)
                 .show();
     }
@@ -377,6 +532,10 @@ public class GameFieldFragment extends Fragment {
                 .setMessage(R.string.restart_message)
                 .setPositiveButton(R.string.yes_button, (dialog, which) -> resetGame())
                 .setNegativeButton(R.string.no_button, null)
+                .setNeutralButton("В главное меню", (dialog, which) -> {
+                    NavHostFragment.findNavController(GameFieldFragment.this)
+                            .navigate(R.id.action_GameFieldFragment_to_ParamsFragment);
+                })
                 .show();
     }
 
@@ -386,7 +545,7 @@ public class GameFieldFragment extends Fragment {
         timeRunnable = new Runnable() {
             @Override
             public void run() {
-                if (!game.isFinished() && !isAnimating) {
+                if (!game.isFinished()) {
                     elapsedTime = System.currentTimeMillis() - startTime;
                     updateTime();
                     timeHandler.postDelayed(this, 1000);
@@ -413,7 +572,6 @@ public class GameFieldFragment extends Fragment {
             scoreTextView.setText(getString(R.string.score_format, game.getScore()));
             if (game.isFinished()) {
                 timeHandler.removeCallbacks(timeRunnable);
-                showGameOverDialog();
             }
         }
     }
@@ -423,6 +581,8 @@ public class GameFieldFragment extends Fragment {
             animationHandler.removeCallbacksAndMessages(null);
         }
         isAnimating = false;
+        isDisappearAnimating = false;
+        disappearingBalls.clear();
 
         game.newGame(params);
         selectedCell = null;

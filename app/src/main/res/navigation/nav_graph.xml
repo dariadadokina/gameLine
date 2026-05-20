@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
-    app:startDestination="@id/GameFieldFragment">
+    app:startDestination="@id/ParamsFragment">  <!-- Было GameFieldFragment -->
 
     <fragment
         android:id="@+id/GameFieldFragment"
@@ -15,10 +15,11 @@
             android:id="@+id/action_GameFieldFragment_to_ParamsFragment"
             app:destination="@id/ParamsFragment" />
     </fragment>
+
     <fragment
         android:id="@+id/ParamsFragment"
         android:name="ru.vsu.cs.course1.game.ParamsFragment"
-        android:label="Игра линии"
+        android:label="Выбор уровня"
         tools:layout="@layout/fragment_params">
 
         <action

@@ -10,7 +10,7 @@ public class Game {
     private int lineLength = 5;
 
     private Random rnd = new Random();
-    private int[][] field;
+    public int[][] field;
     private CellCoord selectedCell = new CellCoord(-1, -1);
     private int[] newColors;
     private int score = 0;
@@ -23,6 +23,8 @@ public class Game {
         this.rowCount = params.getRowCount();
         this.colCount = params.getColCount();
         this.colorsCount = params.getColorCount();
+        this.newBallsCount = params.getNewBallsCount();
+        this.lineLength = params.getLineLength();
         this.field = new int[rowCount][colCount];
         this.newColors = new int[newBallsCount];
     }
@@ -39,6 +41,8 @@ public class Game {
         this.rowCount = params.getRowCount();
         this.colCount = params.getColCount();
         this.colorsCount = params.getColorCount();
+        this.newBallsCount = params.getNewBallsCount();
+        this.lineLength = params.getLineLength();
         this.field = new int[rowCount][colCount];
         this.newColors = new int[newBallsCount];
         this.score = 0;
